@@ -30,9 +30,9 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import javax.annotation.Nullable;
 
 import com.github.slugify.Slugify;
 import com.google.gson.Gson;
@@ -58,6 +58,7 @@ import org.asciidoctor.ast.Document;
 import org.asciidoctor.ast.StructuralNode;
 import org.commonmark.parser.Parser;
 import org.commonmark.renderer.html.HtmlRenderer;
+import org.jspecify.annotations.Nullable;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.templateresolver.FileTemplateResolver;
@@ -368,6 +369,7 @@ public class Renderer {
                 .orElse(null),
             release.getSourceData().stream().filter(sd -> sd instanceof GitHubSourceData)
                 .map(sd -> ((GitHubSourceData) sd).getBody())
+                .filter(Objects::nonNull)
                 .map(body -> renderer.render(markdownParser.parse(body)))
                 .findFirst()
                 .orElse(null)
