@@ -25,6 +25,7 @@ public class CurseForgeSourceDataProvider implements SourceDataProvider<CurseFor
 
     private final String projectId;
     private final String projectSlug;
+    private final HttpClient httpClient;
 
     @Override
     public List<CurseForgeSourceData> getSourceData() {
@@ -34,7 +35,7 @@ public class CurseForgeSourceDataProvider implements SourceDataProvider<CurseFor
         do {
             try {
                 final String url = "https://www.curseforge.com/api/v1/mods/" + projectId + "/files?pageIndex=" + currentPage + "&pageSize=50&sort=dateCreated&sortDescending=true&removeAlphas=false";
-                final HttpResponse<String> rawResponse = HttpClient.newHttpClient().send(HttpRequest.newBuilder()
+                final HttpResponse<String> rawResponse = httpClient.send(HttpRequest.newBuilder()
                     .GET()
                     .uri(URI.create(url))
                     .build(), HttpResponse.BodyHandlers.ofString());

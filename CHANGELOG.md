@@ -7,6 +7,22 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-29
+
+### Changed
+
+- Building a site is a lot faster and uses less memory.
+- Pages are parsed with a single Asciidoctor instance per thread instead of a new instance for every page.
+- Components are rendered concurrently.
+- Versions are downloaded as a GitHub zipball containing only the docs and the changelog, instead of being cloned.
+- Versions and releases are retrieved concurrently.
+- GitHub releases are retrieved with fewer requests.
+- Updated dependencies, including AsciidoctorJ 3.
+
+### Fixed
+
+- Sorting versions no longer fails when a snapshot version is compared with another version.
+
 ## [0.6.6] - 2026-12-29
 
 ## [0.6.5] - 2026-12-29
@@ -137,7 +153,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Initial release.
 
-[unreleased]: https://github.com/refinedmods/refinedsites/compare/v0.6.6...HEAD
+[unreleased]: https://github.com/refinedmods/refinedsites/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/refinedmods/refinedsites/compare/v0.6.6...v1.0.0
 [0.6.6]: https://github.com/refinedmods/refinedsites/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/refinedmods/refinedsites/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/refinedmods/refinedsites/compare/v0.6.3...v0.6.4

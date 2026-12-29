@@ -29,7 +29,8 @@ public class PageAttributeCache {
     }
 
     private PageAttributes doLoadAttributes(final Asciidoctor asciidoctor, final Path path) {
-        final Document document = asciidoctor.loadFile(path.toFile(), Options.builder().build());
+        // only the header attributes are needed here, so don't parse the whole document
+        final Document document = asciidoctor.loadFile(path.toFile(), Options.builder().parseHeaderOnly(true).build());
         return new PageAttributes(
             Optional.ofNullable(document.getAttribute("type")).map(Object::toString).orElse("page"),
             StringEscapeUtils.unescapeHtml4(document.getDoctitle()),

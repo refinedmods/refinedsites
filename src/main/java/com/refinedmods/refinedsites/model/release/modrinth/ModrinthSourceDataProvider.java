@@ -22,12 +22,13 @@ public class ModrinthSourceDataProvider implements SourceDataProvider<ModrinthSo
         .create();
 
     private final String projectSlug;
+    private final HttpClient httpClient;
 
     @Override
     public List<ModrinthSourceData> getSourceData() {
         try {
             final String url = "https://api.modrinth.com/v2/project/" + projectSlug + "/version";
-            final HttpResponse<String> rawResponse = HttpClient.newHttpClient().send(HttpRequest.newBuilder()
+            final HttpResponse<String> rawResponse = httpClient.send(HttpRequest.newBuilder()
                 .GET()
                 .uri(URI.create(url))
                 .build(), HttpResponse.BodyHandlers.ofString());

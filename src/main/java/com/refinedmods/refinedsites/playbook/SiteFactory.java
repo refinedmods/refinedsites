@@ -13,6 +13,7 @@ import com.refinedmods.refinedsites.model.release.github.GitHubSourceDataProvide
 import com.refinedmods.refinedsites.model.release.modrinth.ModrinthSourceDataProvider;
 
 import java.io.IOException;
+import java.net.http.HttpClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -21,42 +22,72 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.vdurmont.semver4j.Semver;
-import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
+import org.kohsuke.github.GitHub;
 
-@AllArgsConstructor
 @Slf4j
 public class SiteFactory {
     private static final Gson GSON = new GsonBuilder().create();
 
     private final Path rootPath;
+    private final HttpClient httpClient = HttpClient.newHttpClient();
+    @Nullable
+    private GitHub github;
+    @Nullable
+    private ExecutorService executor;
+
+    public SiteFactory(final Path rootPath) {
+        this.rootPath = rootPath;
+    }
 
     public Site getSite(final String playbookJsonFilename) {
+        // everything that is loaded here is network bound (GitHub, CurseForge, Modrinth), so do it concurrently
+        try (ExecutorService executorService = Executors.newVirtualThreadPerTaskExecutor()) {
+            this.executor = executorService;
+            return doGetSite(playbookJsonFilename);
+        } finally {
+            this.executor = null;
+        }
+    }
+
+    private Site doGetSite(final String playbookJsonFilename) {
         try {
             log.info("Loading playbook");
             final Path playbookPath = rootPath.resolve(playbookJsonFilename);
             final PlaybookConfig json = GSON.fromJson(Files.readString(playbookPath), PlaybookConfig.class);
             log.info("Loaded playbook");
-            final List<Component> components = json.getComponents().stream().flatMap(component -> {
-                log.info("Loading component {}", component.getName());
-                final ComponentFactory factory = getComponentFactory(component);
-                final List<Component> result = factory.getComponents().toList();
-                log.info("Component config yielded {} components", result.size());
-                return result.stream();
-            }).collect(Collectors.toList());
+            log.info("Retrieving releases");
+            final Map<String, Future<Releases>> releasesFutures = getReleases(json);
+            final List<Future<List<Component>>> componentFutures = json.getComponents().stream()
+                .map(component -> executor.submit(() -> {
+                    log.info("Loading component {}", component.getName());
+                    final ComponentFactory factory = getComponentFactory(component);
+                    final List<Component> result = factory.getComponents().toList();
+                    log.info("Component config yielded {} components", result.size());
+                    return result;
+                }))
+                .toList();
+            final List<Component> components = componentFutures.stream()
+                .flatMap(future -> Concurrency.join(future).stream())
+                .collect(Collectors.toList());
             log.info("Adding root component");
             addRootComponent(components, json);
             final Map<String, List<Component>> componentsByName = components.stream().collect(Collectors.groupingBy(
                 Component::getName
             ));
-            log.info("Retrieving releases");
-            final Map<String, Releases> releasesByComponentName = getReleases(json);
+            final Map<String, Releases> releasesByComponentName = new HashMap<>();
+            releasesFutures.forEach((componentName, future) ->
+                releasesByComponentName.put(componentName, Concurrency.join(future)));
             log.info("Site building complete");
             return new Site(
                 json.getName(),
@@ -70,25 +101,33 @@ public class SiteFactory {
         }
     }
 
-    private Map<String, Releases> getReleases(final PlaybookConfig json) {
-        final Map<String, Releases> releasesByComponentName = new HashMap<>();
+    private Map<String, Future<Releases>> getReleases(final PlaybookConfig json) {
+        final Map<String, Future<Releases>> releasesByComponentName = new HashMap<>();
         if (json.getReleases() != null) {
             for (final var releaseEntry : json.getReleases().entrySet()) {
                 final ReleaseConfig releaseConfig = releaseEntry.getValue();
                 final String componentName = releaseEntry.getKey();
-                final Releases releases = getReleases(componentName, releaseConfig);
-                releasesByComponentName.put(componentName, releases);
+                final List<SourceDataProvider<?>> sourceDataProviders = getSourceDataProviders(releaseConfig);
+                final List<Future<? extends List<? extends AbstractSourceData>>> sourceDataFutures =
+                    sourceDataProviders.stream()
+                        .<Future<? extends List<? extends AbstractSourceData>>>map(
+                            provider -> executor.submit(provider::getSourceData)
+                        )
+                        .toList();
+                final Date indexedAt = new Date();
+                releasesByComponentName.put(componentName, executor.submit(() -> getReleases(
+                    componentName,
+                    indexedAt,
+                    sourceDataFutures.stream().<AbstractSourceData>flatMap(f -> Concurrency.join(f).stream()).toList()
+                )));
             }
         }
         return releasesByComponentName;
     }
 
-    private Releases getReleases(final String componentName, final ReleaseConfig releaseConfig) {
-        final List<SourceDataProvider<?>> sourceDataProviders = getSourceDataProviders(releaseConfig);
-        final Date indexedAt = new Date();
-        final List<? extends AbstractSourceData> sourceData = sourceDataProviders.stream().flatMap(
-            provider -> provider.getSourceData().stream()
-        ).toList();
+    private Releases getReleases(final String componentName,
+                                 final Date indexedAt,
+                                 final List<AbstractSourceData> sourceData) {
         final Map<String, List<AbstractSourceData>> sourceDataByName = sourceData.stream().collect(
             Collectors.groupingBy(AbstractSourceData::getName)
         );
@@ -115,18 +154,30 @@ public class SiteFactory {
         final List<SourceDataProvider<?>> sourceDataProviders = new ArrayList<>();
         if (releaseConfig.getGithub() != null) {
             releaseConfig.getGithub()
-                .forEach(repo -> sourceDataProviders.add(new GitHubSourceDataProvider(repo, getGhToken())));
+                .forEach(repo -> sourceDataProviders.add(new GitHubSourceDataProvider(repo, getGitHub())));
         }
         if (releaseConfig.getCurseforge() != null) {
             sourceDataProviders.add(new CurseForgeSourceDataProvider(
                 releaseConfig.getCurseforge().getId(),
-                releaseConfig.getCurseforge().getSlug()
+                releaseConfig.getCurseforge().getSlug(),
+                httpClient
             ));
         }
         if (releaseConfig.getModrinth() != null) {
-            sourceDataProviders.add(new ModrinthSourceDataProvider(releaseConfig.getModrinth()));
+            sourceDataProviders.add(new ModrinthSourceDataProvider(releaseConfig.getModrinth(), httpClient));
         }
         return sourceDataProviders;
+    }
+
+    private synchronized GitHub getGitHub() {
+        if (github == null) {
+            try {
+                github = GitHub.connectUsingOAuth(getGhToken());
+            } catch (final IOException e) {
+                throw new RuntimeException(e);
+            }
+        }
+        return github;
     }
 
     private static String getGhToken() {
@@ -140,7 +191,13 @@ public class SiteFactory {
     private ComponentFactory getComponentFactory(final ComponentConfig component) {
         if (component.getGithub() != null) {
             log.info("Loading components from GitHub for {}", component.getName());
-            return new GithubComponentFactory(rootPath, component.getGithub(), component.getName(), getGhToken());
+            return new GithubComponentFactory(
+                rootPath,
+                component.getGithub(),
+                component.getName(),
+                getGitHub(),
+                executor
+            );
         }
         if (component.getPath() != null) {
             log.info("Loading local component {}", component.getName());

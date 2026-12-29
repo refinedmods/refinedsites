@@ -31,7 +31,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 
 import com.github.slugify.Slugify;
@@ -65,12 +70,13 @@ import org.thymeleaf.templateresolver.FileTemplateResolver;
 
 @RequiredArgsConstructor
 @Slf4j
-public class Renderer {
+public class Renderer implements AutoCloseable {
     private static final Slugify SLUGIFY = Slugify.builder().lowerCase(true).build();
     private static final Gson GSON = new GsonBuilder()
         .setDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'")
         .setPrettyPrinting()
         .create();
+    private static final int RENDER_THREADS = Runtime.getRuntime().availableProcessors();
 
     private final TemplateEngine templateEngine;
     private final Path sourcePath;
@@ -78,6 +84,13 @@ public class Renderer {
     private final LinkBuilderImpl linkBuilder;
     private final Date renderDate = new Date();
     private final String url;
+    // creating an Asciidoctor instance is expensive (it boots a JRuby runtime), so every thread reuses its own
+    private final List<AsciidoctorInstance> asciidoctorInstances = Collections.synchronizedList(new ArrayList<>());
+    private final ThreadLocal<AsciidoctorInstance> asciidoctorInstance = ThreadLocal.withInitial(() -> {
+        final AsciidoctorInstance instance = AsciidoctorInstance.create();
+        asciidoctorInstances.add(instance);
+        return instance;
+    });
 
     public Renderer(final Path sourcePath, final Path outputPath, final String url) {
         this.sourcePath = sourcePath;
@@ -90,6 +103,12 @@ public class Renderer {
         templateEngine.setTemplateResolver(resolver);
         templateEngine.setLinkBuilder(linkBuilder);
         this.url = url;
+    }
+
+    @Override
+    public void close() {
+        asciidoctorInstances.forEach(AsciidoctorInstance::close);
+        asciidoctorInstances.clear();
     }
 
     public void render(final Site site) {
@@ -110,11 +129,20 @@ public class Renderer {
             final var components = site.getComponents()
                 .stream()
                 .collect(Collectors.groupingBy(Component::getName));
-            for (final var entry : components.entrySet()) {
-                log.info("Rendering versions of component {}", entry.getKey());
-                final List<Component> componentVersions = entry.getValue();
-                for (final Component component : componentVersions) {
-                    renderComponent(component, assetsPath, site, sitemapIndex);
+            final List<Future<Optional<String>>> sitemapUrls = new ArrayList<>();
+            try (ExecutorService executor = Executors.newFixedThreadPool(RENDER_THREADS)) {
+                for (final var entry : components.entrySet()) {
+                    log.info("Rendering versions of component {}", entry.getKey());
+                    for (final Component component : entry.getValue()) {
+                        sitemapUrls.add(executor.submit(() -> renderComponent(component, assetsPath, site)));
+                    }
+                }
+                // add them in a fixed order so that the sitemap index doesn't change between builds
+                for (final Future<Optional<String>> sitemapUrl : sitemapUrls) {
+                    final Optional<String> componentSitemapUrl = join(sitemapUrl);
+                    if (componentSitemapUrl.isPresent()) {
+                        sitemapIndex.addUrl(componentSitemapUrl.get(), renderDate);
+                    }
                 }
             }
             sitemapIndex.write();
@@ -159,11 +187,23 @@ public class Renderer {
         component.setSlug(componentSlug);
     }
 
-    private List<ArticleRender> renderComponent(final Component component,
-                                                final Path assetsOutputPath,
-                                                final Site site,
-                                                final SitemapIndexGenerator sitemapIndex)
-        throws IOException {
+    private static <T> T join(final Future<T> future) {
+        try {
+            return future.get();
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException(e);
+        } catch (final ExecutionException e) {
+            if (e.getCause() instanceof RuntimeException runtimeException) {
+                throw runtimeException;
+            }
+            throw new RuntimeException(e.getCause());
+        }
+    }
+
+    private Optional<String> renderComponent(final Component component,
+                                             final Path assetsOutputPath,
+                                             final Site site) throws IOException {
         log.info("Rendering component {}", component);
         final Path componentOutputPath = getComponentOutputPath(component);
         final String sitemapBaseUrl = component.isRoot() ? url : url + "/" + outputPath.relativize(componentOutputPath);
@@ -223,10 +263,9 @@ public class Renderer {
         }
         if (componentSitemap != null) {
             componentSitemap.write();
-            sitemapIndex.addUrl(sitemapBaseUrl + "/sitemap.xml", renderDate);
+            return Optional.of(sitemapBaseUrl + "/sitemap.xml");
         }
-
-        return theArticles;
+        return Optional.empty();
     }
 
     private static List<ArticleRender> getArticles(final Map<String, List<PageInfo>> infosByPageType) {
@@ -450,26 +489,22 @@ public class Renderer {
         final String relativePath = component.getRelativePagePath(component.getPagesPath(), pagePath);
         final Path pageOutputPath = componentOutputPath.resolve(relativePath);
         final IconReferences icons = new IconReferences();
-        try (Asciidoctor asciidoctor = Asciidoctor.Factory.create()) {
+        final AsciidoctorInstance instance = asciidoctorInstance.get();
+        final Asciidoctor asciidoctor = instance.asciidoctor();
+        final PageContextHolder pageContextHolder = instance.pageContextHolder();
+        pageContextHolder.set(new PageContext(
+            component,
+            pagePath,
+            componentOutputPath,
+            sourceToDestinationAssets,
+            attributeCache,
+            icons
+        ));
+        try {
             final PageAttributeCache.PageAttributes pageAttributes = attributeCache.getAttributes(
                 asciidoctor,
                 pagePath
             );
-            asciidoctor.javaExtensionRegistry().includeProcessor(new IncludeProcessorImpl());
-            asciidoctor.javaExtensionRegistry().treeprocessor(new ImageTreeprocessor(
-                component,
-                sourceToDestinationAssets,
-                sp -> {
-                    final String relativePath2 = component.getRelativePagePath(component.getPagesPath(), sp);
-                    return componentOutputPath.resolve(relativePath2);
-                }
-            ));
-            asciidoctor.javaExtensionRegistry().inlineMacro(new XRefInlineMacroProcessor(
-                component,
-                pagePath,
-                icons.createResolver(asciidoctor, attributeCache),
-                path -> attributeCache.getName(asciidoctor, path)
-            ));
             final Document document = asciidoctor.loadFile(pagePath.toFile(), Options.builder().build());
             final List<TableOfContents> toc = document.getBlocks()
                 .stream()
@@ -491,6 +526,8 @@ public class Renderer {
                 .icon(pageAttributes.icon().orElse(null))
                 .pageOutputPath(pageOutputPath)
                 .build();
+        } finally {
+            pageContextHolder.clear();
         }
     }
 
@@ -542,7 +579,7 @@ public class Renderer {
         context.setVariable("articles", articles);
         context.setVariable("date", info.date().orElse(LocalDate.EPOCH));
         context.setVariable("description", info.description());
-        linkBuilder.setCurrentPageOutputPath(info.pageOutputPath());
+        context.setVariable(LinkBuilderImpl.PAGE_OUTPUT_PATH_VARIABLE, info.pageOutputPath());
         final String template = getTemplate(pagePath, info.type());
         templateEngine.process(template, context, fileWriter);
         if (sitemapGenerator != null && !info.relativePath().contains("404")) {
