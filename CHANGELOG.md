@@ -7,6 +7,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-29
+
 ## [0.6.5] - 2026-12-29
 
 ### Fixed
@@ -135,7 +137,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Initial release.
 
-[unreleased]: https://github.com/refinedmods/refinedsites/compare/v0.6.5...HEAD
+[unreleased]: https://github.com/refinedmods/refinedsites/compare/v0.6.6...HEAD
+[0.6.6]: https://github.com/refinedmods/refinedsites/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/refinedmods/refinedsites/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/refinedmods/refinedsites/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/refinedmods/refinedsites/compare/v0.6.2...v0.6.3
