@@ -4,20 +4,23 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.function.Supplier;
 
-import lombok.RequiredArgsConstructor;
 import org.asciidoctor.Asciidoctor;
-import org.asciidoctor.ast.ContentNode;
+import org.asciidoctor.ast.PhraseNode;
+import org.asciidoctor.ast.StructuralNode;
 import org.asciidoctor.extension.InlineMacroProcessor;
-import org.asciidoctor.extension.Name;
 
-@Name("xref")
-@RequiredArgsConstructor
 class XRefInlineMacroProcessor extends InlineMacroProcessor {
     private final Supplier<PageContext> context;
     private final Asciidoctor asciidoctor;
 
+    XRefInlineMacroProcessor(final Supplier<PageContext> context, final Asciidoctor asciidoctor) {
+        super("xref");
+        this.context = context;
+        this.asciidoctor = asciidoctor;
+    }
+
     @Override
-    public Object process(final ContentNode parent, final String target, final Map<String, Object> attributes) {
+    public PhraseNode process(final StructuralNode parent, final String target, final Map<String, Object> attributes) {
         final PageContext page = context.get();
         final Path currentPagePath = page.pagePath();
         final String actualTarget;
@@ -46,6 +49,6 @@ class XRefInlineMacroProcessor extends InlineMacroProcessor {
             ? page.attributeCache().getName(asciidoctor, referencedPagePath)
             : (String) attributes.get("1"));
         result.append("</a>");
-        return result.toString();
+        return createPhraseNode(parent, "quoted", result.toString(), Map.of(), Map.of("type", "unquoted"));
     }
 }

@@ -94,9 +94,11 @@ public class Renderer implements AutoCloseable {
         this.url = url;
         // creating an Asciidoctor instance is expensive (it boots a JRuby runtime), so share one for all pages
         this.asciidoctor = Asciidoctor.Factory.create();
-        asciidoctor.javaExtensionRegistry().includeProcessor(new IncludeProcessorImpl());
-        asciidoctor.javaExtensionRegistry().treeprocessor(new ImageTreeprocessor(pageContextHolder));
-        asciidoctor.javaExtensionRegistry().inlineMacro(new XRefInlineMacroProcessor(pageContextHolder, asciidoctor));
+        asciidoctor.createGroup()
+            .includeProcessor(new IncludeProcessorImpl())
+            .treeprocessor(new ImageTreeprocessor(pageContextHolder))
+            .inlineMacro(new XRefInlineMacroProcessor(pageContextHolder, asciidoctor))
+            .register();
     }
 
     @Override
