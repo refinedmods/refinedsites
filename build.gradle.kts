@@ -37,6 +37,7 @@ dependencies {
 // https://github.com/ultraq/thymeleaf-layout-dialect/issues/220#issuecomment-944874151
 tasks {
     named<ShadowJar>("shadowJar") {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
         mergeGroovyExtensionModules()
     }
 }
