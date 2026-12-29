@@ -30,6 +30,7 @@ public class GitHubSourceData extends AbstractSourceData {
     private final String zipballUrl;
     private final String discussionUrl;
 
+    @SuppressWarnings("deprecation")
     public GitHubSourceData(final GHRelease release) {
         super("github", release.getName(), release.getUrl().toString(), null);
         try {
@@ -49,7 +50,8 @@ public class GitHubSourceData extends AbstractSourceData {
             this.tarballUrl = release.getTarballUrl();
             this.zipballUrl = release.getZipballUrl();
             this.discussionUrl = release.getDiscussionUrl();
-            this.assets = release.listAssets().toList().stream().map(GitHubAsset::new).toList();
+            // assets() is deprecated, but unlike getAssets() and listAssets() it does not do a request per release
+            this.assets = release.assets().stream().map(GitHubAsset::new).toList();
         } catch (IOException e) {
             throw new RuntimeException(e);
         }

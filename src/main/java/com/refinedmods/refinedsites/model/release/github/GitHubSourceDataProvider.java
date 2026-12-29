@@ -22,7 +22,7 @@ public class GitHubSourceDataProvider implements SourceDataProvider<GitHubSource
         try {
             final GitHub gitHub = GitHub.connectUsingOAuth(token);
             final List<GitHubSourceData> result = new ArrayList<>();
-            for (final GHRelease ghRelease : gitHub.getRepository(repositoryName).listReleases()) {
+            for (final GHRelease ghRelease : gitHub.getRepository(repositoryName).listReleases().withPageSize(100)) {
                 log.info("Retrieved GitHub release {}", ghRelease.getName());
                 result.add(new GitHubSourceData(ghRelease));
             }
