@@ -1,11 +1,8 @@
 package com.refinedmods.refinedsites.render;
 
-import com.refinedmods.refinedsites.model.Component;
-
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -21,16 +18,15 @@ import org.jruby.RubyHash;
 
 @RequiredArgsConstructor
 public class ImageTreeprocessor extends Treeprocessor {
-    private final Component component;
-    private final Map<Path, Path> sourceToDestinationAssets;
-    private final Function<Path, Path> pagePathToOutputPathResolver;
+    private final Supplier<PageContext> context;
 
     @Override
     public Document process(final Document document) {
         final RubyHash attributes = (RubyHash) document.getOptions().get("attributes");
         final String path = (String) attributes.get("docfile");
+        final Path rootPath = context.get().component().getRootPath();
         final Path currentPageSourcePath =
-            component.getRootPath().resolve(component.getRootPath().toAbsolutePath().relativize(Path.of(path)));
+            rootPath.resolve(rootPath.toAbsolutePath().relativize(Path.of(path)));
         processBlock(document, currentPageSourcePath);
         return document;
     }
@@ -42,11 +38,11 @@ public class ImageTreeprocessor extends Treeprocessor {
                 final Path sourcePath = currentPageSourcePath.getParent().resolve(
                     (String) currentBlock.getAttribute("target")
                 ).normalize();
-                final Path destinationPath = sourceToDestinationAssets.get(sourcePath);
+                final Path destinationPath = context.get().sourceToDestinationAssets().get(sourcePath);
                 if (destinationPath == null) {
                     throw new RuntimeException("Asset " + sourcePath + " not found");
                 }
-                final Path relativePath = pagePathToOutputPathResolver.apply(currentPageSourcePath)
+                final Path relativePath = context.get().getPageOutputPath(currentPageSourcePath)
                     .getParent().relativize(destinationPath);
                 currentBlock.setAttribute("target", relativePath.toString(), true);
             } else if ("table".equals(currentBlock.getContext())) {
@@ -82,11 +78,11 @@ public class ImageTreeprocessor extends Treeprocessor {
         while (matcher.find()) {
             final String imagePath = matcher.group(1);
             final Path sourcePath = currentPageSourcePath.getParent().resolve(imagePath).normalize();
-            final Path destinationPath = sourceToDestinationAssets.get(sourcePath);
+            final Path destinationPath = context.get().sourceToDestinationAssets().get(sourcePath);
             if (destinationPath == null) {
                 throw new RuntimeException("Inline asset " + sourcePath + " not found");
             }
-            final Path relativePath = pagePathToOutputPathResolver.apply(currentPageSourcePath)
+            final Path relativePath = context.get().getPageOutputPath(currentPageSourcePath)
                 .getParent().relativize(destinationPath);
             final String replacement = "image:" + relativePath.toString().replace("\\", "/") + "[";
             matcher.appendReplacement(sb, Matcher.quoteReplacement(replacement));

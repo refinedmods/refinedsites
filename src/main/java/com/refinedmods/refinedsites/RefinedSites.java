@@ -20,8 +20,9 @@ public class RefinedSites {
         final SiteFactory siteFactory = new SiteFactory(rootPath);
         final Site site = siteFactory.getSite(args.length == 2 ? args[1] : "playbook.json");
         log.info("Loaded site {}", site);
-        final Renderer renderer = new Renderer(rootPath, rootPath.resolve("output/"), site.getUrl());
-        renderer.render(site);
+        try (Renderer renderer = new Renderer(rootPath, rootPath.resolve("output/"), site.getUrl())) {
+            renderer.render(site);
+        }
         log.info("Done!");
     }
 }

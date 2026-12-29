@@ -65,7 +65,7 @@ import org.thymeleaf.templateresolver.FileTemplateResolver;
 
 @RequiredArgsConstructor
 @Slf4j
-public class Renderer {
+public class Renderer implements AutoCloseable {
     private static final Slugify SLUGIFY = Slugify.builder().lowerCase(true).build();
     private static final Gson GSON = new GsonBuilder()
         .setDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'")
@@ -78,6 +78,8 @@ public class Renderer {
     private final LinkBuilderImpl linkBuilder;
     private final Date renderDate = new Date();
     private final String url;
+    private final Asciidoctor asciidoctor;
+    private final PageContextHolder pageContextHolder = new PageContextHolder();
 
     public Renderer(final Path sourcePath, final Path outputPath, final String url) {
         this.sourcePath = sourcePath;
@@ -90,6 +92,16 @@ public class Renderer {
         templateEngine.setTemplateResolver(resolver);
         templateEngine.setLinkBuilder(linkBuilder);
         this.url = url;
+        // creating an Asciidoctor instance is expensive (it boots a JRuby runtime), so share one for all pages
+        this.asciidoctor = Asciidoctor.Factory.create();
+        asciidoctor.javaExtensionRegistry().includeProcessor(new IncludeProcessorImpl());
+        asciidoctor.javaExtensionRegistry().treeprocessor(new ImageTreeprocessor(pageContextHolder));
+        asciidoctor.javaExtensionRegistry().inlineMacro(new XRefInlineMacroProcessor(pageContextHolder, asciidoctor));
+    }
+
+    @Override
+    public void close() {
+        asciidoctor.close();
     }
 
     public void render(final Site site) {
@@ -450,26 +462,19 @@ public class Renderer {
         final String relativePath = component.getRelativePagePath(component.getPagesPath(), pagePath);
         final Path pageOutputPath = componentOutputPath.resolve(relativePath);
         final IconReferences icons = new IconReferences();
-        try (Asciidoctor asciidoctor = Asciidoctor.Factory.create()) {
+        pageContextHolder.set(new PageContext(
+            component,
+            pagePath,
+            componentOutputPath,
+            sourceToDestinationAssets,
+            attributeCache,
+            icons
+        ));
+        try {
             final PageAttributeCache.PageAttributes pageAttributes = attributeCache.getAttributes(
                 asciidoctor,
                 pagePath
             );
-            asciidoctor.javaExtensionRegistry().includeProcessor(new IncludeProcessorImpl());
-            asciidoctor.javaExtensionRegistry().treeprocessor(new ImageTreeprocessor(
-                component,
-                sourceToDestinationAssets,
-                sp -> {
-                    final String relativePath2 = component.getRelativePagePath(component.getPagesPath(), sp);
-                    return componentOutputPath.resolve(relativePath2);
-                }
-            ));
-            asciidoctor.javaExtensionRegistry().inlineMacro(new XRefInlineMacroProcessor(
-                component,
-                pagePath,
-                icons.createResolver(asciidoctor, attributeCache),
-                path -> attributeCache.getName(asciidoctor, path)
-            ));
             final Document document = asciidoctor.loadFile(pagePath.toFile(), Options.builder().build());
             final List<TableOfContents> toc = document.getBlocks()
                 .stream()
@@ -491,6 +496,8 @@ public class Renderer {
                 .icon(pageAttributes.icon().orElse(null))
                 .pageOutputPath(pageOutputPath)
                 .build();
+        } finally {
+            pageContextHolder.clear();
         }
     }
 
