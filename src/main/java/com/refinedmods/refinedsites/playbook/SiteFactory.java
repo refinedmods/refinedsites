@@ -13,6 +13,7 @@ import com.refinedmods.refinedsites.model.release.github.GitHubSourceDataProvide
 import com.refinedmods.refinedsites.model.release.modrinth.ModrinthSourceDataProvider;
 
 import java.io.IOException;
+import java.net.http.HttpClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -36,6 +37,7 @@ public class SiteFactory {
     private static final Gson GSON = new GsonBuilder().create();
 
     private final Path rootPath;
+    private final HttpClient httpClient = HttpClient.newHttpClient();
 
     public Site getSite(final String playbookJsonFilename) {
         try {
@@ -120,11 +122,12 @@ public class SiteFactory {
         if (releaseConfig.getCurseforge() != null) {
             sourceDataProviders.add(new CurseForgeSourceDataProvider(
                 releaseConfig.getCurseforge().getId(),
-                releaseConfig.getCurseforge().getSlug()
+                releaseConfig.getCurseforge().getSlug(),
+                httpClient
             ));
         }
         if (releaseConfig.getModrinth() != null) {
-            sourceDataProviders.add(new ModrinthSourceDataProvider(releaseConfig.getModrinth()));
+            sourceDataProviders.add(new ModrinthSourceDataProvider(releaseConfig.getModrinth(), httpClient));
         }
         return sourceDataProviders;
     }
