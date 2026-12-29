@@ -7,6 +7,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-29
+
 ### Changed
 
 - Building a site is a lot faster and uses less memory.
@@ -151,7 +153,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Initial release.
 
-[unreleased]: https://github.com/refinedmods/refinedsites/compare/v0.6.6...HEAD
+[unreleased]: https://github.com/refinedmods/refinedsites/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/refinedmods/refinedsites/compare/v0.6.6...v1.0.0
 [0.6.6]: https://github.com/refinedmods/refinedsites/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/refinedmods/refinedsites/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/refinedmods/refinedsites/compare/v0.6.3...v0.6.4
