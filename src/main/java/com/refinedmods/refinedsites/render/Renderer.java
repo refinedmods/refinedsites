@@ -31,7 +31,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 
 import com.github.slugify.Slugify;
@@ -71,6 +76,7 @@ public class Renderer implements AutoCloseable {
         .setDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'")
         .setPrettyPrinting()
         .create();
+    private static final int RENDER_THREADS = Runtime.getRuntime().availableProcessors();
 
     private final TemplateEngine templateEngine;
     private final Path sourcePath;
@@ -78,8 +84,13 @@ public class Renderer implements AutoCloseable {
     private final LinkBuilderImpl linkBuilder;
     private final Date renderDate = new Date();
     private final String url;
-    private final Asciidoctor asciidoctor;
-    private final PageContextHolder pageContextHolder = new PageContextHolder();
+    // creating an Asciidoctor instance is expensive (it boots a JRuby runtime), so every thread reuses its own
+    private final List<AsciidoctorInstance> asciidoctorInstances = Collections.synchronizedList(new ArrayList<>());
+    private final ThreadLocal<AsciidoctorInstance> asciidoctorInstance = ThreadLocal.withInitial(() -> {
+        final AsciidoctorInstance instance = AsciidoctorInstance.create();
+        asciidoctorInstances.add(instance);
+        return instance;
+    });
 
     public Renderer(final Path sourcePath, final Path outputPath, final String url) {
         this.sourcePath = sourcePath;
@@ -92,18 +103,12 @@ public class Renderer implements AutoCloseable {
         templateEngine.setTemplateResolver(resolver);
         templateEngine.setLinkBuilder(linkBuilder);
         this.url = url;
-        // creating an Asciidoctor instance is expensive (it boots a JRuby runtime), so share one for all pages
-        this.asciidoctor = Asciidoctor.Factory.create();
-        asciidoctor.createGroup()
-            .includeProcessor(new IncludeProcessorImpl())
-            .treeprocessor(new ImageTreeprocessor(pageContextHolder))
-            .inlineMacro(new XRefInlineMacroProcessor(pageContextHolder, asciidoctor))
-            .register();
     }
 
     @Override
     public void close() {
-        asciidoctor.close();
+        asciidoctorInstances.forEach(AsciidoctorInstance::close);
+        asciidoctorInstances.clear();
     }
 
     public void render(final Site site) {
@@ -124,11 +129,20 @@ public class Renderer implements AutoCloseable {
             final var components = site.getComponents()
                 .stream()
                 .collect(Collectors.groupingBy(Component::getName));
-            for (final var entry : components.entrySet()) {
-                log.info("Rendering versions of component {}", entry.getKey());
-                final List<Component> componentVersions = entry.getValue();
-                for (final Component component : componentVersions) {
-                    renderComponent(component, assetsPath, site, sitemapIndex);
+            final List<Future<Optional<String>>> sitemapUrls = new ArrayList<>();
+            try (ExecutorService executor = Executors.newFixedThreadPool(RENDER_THREADS)) {
+                for (final var entry : components.entrySet()) {
+                    log.info("Rendering versions of component {}", entry.getKey());
+                    for (final Component component : entry.getValue()) {
+                        sitemapUrls.add(executor.submit(() -> renderComponent(component, assetsPath, site)));
+                    }
+                }
+                // add them in a fixed order so that the sitemap index doesn't change between builds
+                for (final Future<Optional<String>> sitemapUrl : sitemapUrls) {
+                    final Optional<String> componentSitemapUrl = join(sitemapUrl);
+                    if (componentSitemapUrl.isPresent()) {
+                        sitemapIndex.addUrl(componentSitemapUrl.get(), renderDate);
+                    }
                 }
             }
             sitemapIndex.write();
@@ -173,11 +187,23 @@ public class Renderer implements AutoCloseable {
         component.setSlug(componentSlug);
     }
 
-    private List<ArticleRender> renderComponent(final Component component,
-                                                final Path assetsOutputPath,
-                                                final Site site,
-                                                final SitemapIndexGenerator sitemapIndex)
-        throws IOException {
+    private static <T> T join(final Future<T> future) {
+        try {
+            return future.get();
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException(e);
+        } catch (final ExecutionException e) {
+            if (e.getCause() instanceof RuntimeException runtimeException) {
+                throw runtimeException;
+            }
+            throw new RuntimeException(e.getCause());
+        }
+    }
+
+    private Optional<String> renderComponent(final Component component,
+                                             final Path assetsOutputPath,
+                                             final Site site) throws IOException {
         log.info("Rendering component {}", component);
         final Path componentOutputPath = getComponentOutputPath(component);
         final String sitemapBaseUrl = component.isRoot() ? url : url + "/" + outputPath.relativize(componentOutputPath);
@@ -237,10 +263,9 @@ public class Renderer implements AutoCloseable {
         }
         if (componentSitemap != null) {
             componentSitemap.write();
-            sitemapIndex.addUrl(sitemapBaseUrl + "/sitemap.xml", renderDate);
+            return Optional.of(sitemapBaseUrl + "/sitemap.xml");
         }
-
-        return theArticles;
+        return Optional.empty();
     }
 
     private static List<ArticleRender> getArticles(final Map<String, List<PageInfo>> infosByPageType) {
@@ -464,6 +489,9 @@ public class Renderer implements AutoCloseable {
         final String relativePath = component.getRelativePagePath(component.getPagesPath(), pagePath);
         final Path pageOutputPath = componentOutputPath.resolve(relativePath);
         final IconReferences icons = new IconReferences();
+        final AsciidoctorInstance instance = asciidoctorInstance.get();
+        final Asciidoctor asciidoctor = instance.asciidoctor();
+        final PageContextHolder pageContextHolder = instance.pageContextHolder();
         pageContextHolder.set(new PageContext(
             component,
             pagePath,
@@ -551,7 +579,7 @@ public class Renderer implements AutoCloseable {
         context.setVariable("articles", articles);
         context.setVariable("date", info.date().orElse(LocalDate.EPOCH));
         context.setVariable("description", info.description());
-        linkBuilder.setCurrentPageOutputPath(info.pageOutputPath());
+        context.setVariable(LinkBuilderImpl.PAGE_OUTPUT_PATH_VARIABLE, info.pageOutputPath());
         final String template = getTemplate(pagePath, info.type());
         templateEngine.process(template, context, fileWriter);
         if (sitemapGenerator != null && !info.relativePath().contains("404")) {
