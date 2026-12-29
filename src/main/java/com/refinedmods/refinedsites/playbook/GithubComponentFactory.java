@@ -10,6 +10,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -26,16 +28,18 @@ class GithubComponentFactory implements ComponentFactory {
     private final List<Tag> validTags = new ArrayList<>();
     private final GHRepository repo;
     private final boolean snapshotIsLatest;
+    private final ExecutorService executor;
 
     GithubComponentFactory(final Path rootPath,
                            final GitHubConfig config,
                            final String name,
-                           final String token) {
+                           final GitHub github,
+                           final ExecutorService executor) {
         try {
             this.rootPath = rootPath;
             this.name = name;
             this.snapshotIsLatest = config.isSnapshotIsLatest();
-            final GitHub github = GitHub.connectUsingOAuth(token);
+            this.executor = executor;
             this.repo = github.getRepository(config.getFullRepository());
             final Semver minVersion = new Semver(config.getMinimumVersion());
             log.info("Retrieving tags from GitHub repository");
@@ -73,15 +77,10 @@ class GithubComponentFactory implements ComponentFactory {
 
     @Override
     public Stream<Component> getComponents() {
-        final List<Component> components = new ArrayList<>();
-        for (final Tag validTag : validTags) {
-            try {
-                components.addAll(getComponents(validTag));
-            } catch (final IOException e) {
-                throw new RuntimeException(e);
-            }
-        }
-        return components.stream();
+        final List<Future<List<Component>>> futures = validTags.stream()
+            .map(tag -> executor.submit(() -> getComponents(tag)))
+            .toList();
+        return futures.stream().flatMap(future -> Concurrency.join(future).stream());
     }
 
     private List<Component> getComponents(final Tag tag) throws IOException {
