@@ -1,10 +1,10 @@
 package com.refinedmods.refinedsites.model.release;
 
 import java.util.Date;
-import javax.annotation.Nullable;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 
 @RequiredArgsConstructor
 @Getter

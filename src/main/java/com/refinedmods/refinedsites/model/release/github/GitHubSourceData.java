@@ -5,9 +5,9 @@ import com.refinedmods.refinedsites.model.release.AbstractSourceData;
 import java.io.IOException;
 import java.util.Date;
 import java.util.List;
-import javax.annotation.Nullable;
 
 import lombok.Getter;
+import org.jspecify.annotations.Nullable;
 import org.kohsuke.github.GHRelease;
 
 @Getter

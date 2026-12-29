@@ -5,9 +5,9 @@ import com.refinedmods.refinedsites.model.release.Platform;
 
 import java.util.Date;
 import java.util.List;
-import javax.annotation.Nullable;
 
 import lombok.Getter;
+import org.jspecify.annotations.Nullable;
 
 @Getter
 public class CurseForgeSourceData extends AbstractSourceData {

@@ -2,7 +2,7 @@ import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 
 plugins {
     id("application")
-    id("com.github.johnrengelman.shadow").version("8.1.1")
+    id("com.gradleup.shadow").version("9.6.1")
     id("com.refinedmods.refinedarchitect.root")
 }
 
@@ -16,9 +16,9 @@ base {
 }
 
 dependencies {
-    compileOnly("org.projectlombok:lombok:1.18.30")
+    compileOnly("org.projectlombok:lombok:1.18.42")
     implementation("com.google.code.gson:gson:2.10.1")
-    annotationProcessor("org.projectlombok:lombok:1.18.30")
+    annotationProcessor("org.projectlombok:lombok:1.18.42")
     implementation("org.thymeleaf:thymeleaf:3.1.2.RELEASE")
     implementation("nz.net.ultraq.thymeleaf:thymeleaf-layout-dialect:3.3.0")
     implementation("org.asciidoctor:asciidoctorj:2.5.10")
