@@ -27,7 +27,6 @@ dependencies {
     implementation("org.slf4j:slf4j-api:2.0.9")
     implementation("org.slf4j:slf4j-simple:2.0.9")
     implementation("org.kohsuke:github-api:1.318")
-    implementation("org.eclipse.jgit:org.eclipse.jgit:6.7.0.202309050840-r")
     implementation("org.commonmark:commonmark:0.21.0")
     implementation("com.github.dfabulich:sitemapgen4j:1.1.2")
     implementation("com.rometools:rome:2.1.0")
