@@ -49,8 +49,10 @@ public class Site {
         final boolean snapshotIsLatest = componentsWithSameName.stream().anyMatch(Component::isSnapshotIsLatest);
         // sort componentsWithSameName based on NEWEST-first semver version
         componentsWithSameName.sort((component1, component2) -> {
-            if (component1.getVersion().snapshot()) {
-                return 1;
+            final boolean snapshot1 = component1.getVersion().snapshot();
+            final boolean snapshot2 = component2.getVersion().snapshot();
+            if (snapshot1 || snapshot2) {
+                return Boolean.compare(snapshot1, snapshot2);
             }
             final Semver semver1 = new Semver(component1.getVersion().name());
             final Semver semver2 = new Semver(component2.getVersion().name());

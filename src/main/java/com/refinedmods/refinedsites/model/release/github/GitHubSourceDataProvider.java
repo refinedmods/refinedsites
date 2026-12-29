@@ -15,14 +15,13 @@ import org.kohsuke.github.GitHub;
 @Slf4j
 public class GitHubSourceDataProvider implements SourceDataProvider<GitHubSourceData> {
     private final String repositoryName;
-    private final String token;
+    private final GitHub gitHub;
 
     @Override
     public List<GitHubSourceData> getSourceData() {
         try {
-            final GitHub gitHub = GitHub.connectUsingOAuth(token);
             final List<GitHubSourceData> result = new ArrayList<>();
-            for (final GHRelease ghRelease : gitHub.getRepository(repositoryName).listReleases()) {
+            for (final GHRelease ghRelease : gitHub.getRepository(repositoryName).listReleases().withPageSize(100)) {
                 log.info("Retrieved GitHub release {}", ghRelease.getName());
                 result.add(new GitHubSourceData(ghRelease));
             }

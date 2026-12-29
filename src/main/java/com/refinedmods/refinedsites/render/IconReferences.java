@@ -5,19 +5,13 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Function;
 
 import org.asciidoctor.Asciidoctor;
 
 class IconReferences {
     private final Map<Path, IconReference> icons = new HashMap<>();
 
-    public Function<Path, Optional<UUID>> createResolver(final Asciidoctor asciidoctor,
-                                                         final PageAttributeCache pageAttributeCache) {
-        return path -> resolve(asciidoctor, pageAttributeCache, path);
-    }
-
-    private Optional<UUID> resolve(final Asciidoctor asciidoctor,
+    Optional<UUID> resolve(final Asciidoctor asciidoctor,
                                    final PageAttributeCache pageAttributeCache,
                                    final Path path) {
         if (icons.containsKey(path)) {
