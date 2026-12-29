@@ -7,6 +7,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+-   A GitHub release without a description no longer breaks the build.
+
 ## [0.6.4] - 2026-02-11
 
 ## [0.6.3] - 2025-03-29

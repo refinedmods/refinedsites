@@ -5,6 +5,7 @@ import com.refinedmods.refinedsites.model.release.AbstractSourceData;
 import java.io.IOException;
 import java.util.Date;
 import java.util.List;
+import javax.annotation.Nullable;
 
 import lombok.Getter;
 import org.kohsuke.github.GHRelease;
@@ -19,6 +20,7 @@ public class GitHubSourceData extends AbstractSourceData {
     private final String uploadUrl;
     private final String tagName;
     private final String targetCommitish;
+    @Nullable
     private final String body;
     private final boolean draft;
     private final boolean prerelease;

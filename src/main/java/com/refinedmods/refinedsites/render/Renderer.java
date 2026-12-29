@@ -30,6 +30,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import javax.annotation.Nullable;
@@ -368,6 +369,7 @@ public class Renderer {
                 .orElse(null),
             release.getSourceData().stream().filter(sd -> sd instanceof GitHubSourceData)
                 .map(sd -> ((GitHubSourceData) sd).getBody())
+                .filter(Objects::nonNull)
                 .map(body -> renderer.render(markdownParser.parse(body)))
                 .findFirst()
                 .orElse(null)
