@@ -13,3 +13,4 @@ eclipse/
 .idea/
 out/
 testing/
+.DS_Store
