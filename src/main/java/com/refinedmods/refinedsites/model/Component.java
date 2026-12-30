@@ -20,6 +20,8 @@ public class Component {
     private final Path pagesPath;
     private final Path assetsPath;
     private final Path changelogPath;
+    private final Path recipesPath;
+    private final Path itemsPath;
     @Setter
     private boolean latest;
     @Setter

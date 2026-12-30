@@ -7,6 +7,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A `recipes::<item id>[]` block macro that shows the recipes producing an item, read from the `recipes.json`
+  and `items.json` files of a component's docs.
+
 ## [1.0.0] - 2026-12-29
 
 ### Changed

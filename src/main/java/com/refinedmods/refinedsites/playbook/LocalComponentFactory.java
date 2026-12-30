@@ -57,6 +57,8 @@ class LocalComponentFactory implements ComponentFactory {
                 .pagesPath(pagesPath)
                 .changelogPath(docsPath.resolve("../CHANGELOG.md"))
                 .assetsPath(docsPath.resolve("assets/"))
+                .recipesPath(docsPath.resolve("recipes.json"))
+                .itemsPath(docsPath.resolve("items.json"))
                 .root(root)
                 .version(version)
                 .navigationItems(navItems.stream().map(item -> item.toNavigationItem(pagesPath)).toList())
