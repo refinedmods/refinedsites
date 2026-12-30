@@ -212,8 +212,9 @@ public class Renderer implements AutoCloseable {
             componentOutputPath
         );
         final Map<Path, Path> sourceToDestinationAssets;
-        if (component.getAssetsPath() != null) {
-            sourceToDestinationAssets = copyComponentAssets(component, assetsOutputPath);
+        final Path assetsSourcePath = component.getAssetsPath();
+        if (assetsSourcePath != null) {
+            sourceToDestinationAssets = copyComponentAssets(component, assetsSourcePath, assetsOutputPath);
         } else {
             sourceToDestinationAssets = Collections.emptyMap();
         }
@@ -455,16 +456,17 @@ public class Renderer implements AutoCloseable {
     }
 
     private Map<Path, Path> copyComponentAssets(final Component component,
+                                                final Path assetsSourcePath,
                                                 final Path assetsOutputPath) throws IOException {
-        if (!Files.exists(component.getAssetsPath())) {
+        if (!Files.exists(assetsSourcePath)) {
             return Collections.emptyMap();
         }
         final Path componentAssetsPath = assetsOutputPath.resolve(
             component.getAssetsOutputPath() + "/"
         );
         final Map<Path, Path> sourceToDestinationAssets = new HashMap<>();
-        Files.walk(component.getAssetsPath()).forEach(path -> {
-            final Path relativePath = component.getAssetsPath().relativize(path);
+        Files.walk(assetsSourcePath).forEach(path -> {
+            final Path relativePath = assetsSourcePath.relativize(path);
             final Path targetPath = componentAssetsPath.resolve(relativePath);
             try {
                 Files.createDirectories(targetPath.getParent());
@@ -484,7 +486,10 @@ public class Renderer implements AutoCloseable {
                                    final Path componentOutputPath,
                                    final ComponentData componentData) {
         log.info("Parsing Asciidoc for page {}", pagePath);
-        final String relativePath = component.getRelativePagePath(component.getPagesPath(), pagePath);
+        final String relativePath = component.getRelativePagePath(
+            Objects.requireNonNull(component.getPagesPath(), "Component with pages must have a pages path"),
+            pagePath
+        );
         final Path pageOutputPath = componentOutputPath.resolve(relativePath);
         final IconReferences icons = new IconReferences();
         final AsciidoctorInstance instance = asciidoctorInstance.get();
@@ -548,7 +553,7 @@ public class Renderer implements AutoCloseable {
                             final Map<Path, PageInfo> pageInfo,
                             final NavigationItemMapper navigationItemMapper,
                             final List<ParsedRelease> releases,
-                            final ParsedRelease releaseMatchingComponentVersion,
+                            @Nullable final ParsedRelease releaseMatchingComponentVersion,
                             final String baseUrl,
                             @Nullable final WebSitemapGenerator sitemapGenerator,
                             final List<ArticleRender> articles) throws IOException {
@@ -629,7 +634,7 @@ public class Renderer implements AutoCloseable {
                                             final Map<Path, PageInfo> pageInfo) {
         final PageInfo itemPageInfo = pageInfo.get(item.getPath());
         final Breadcrumb breadcrumb = new Breadcrumb(
-            item.getName(),
+            Objects.requireNonNull(item.getName(), "Navigation item must have a title or a ref"),
             itemPageInfo.relativePath(),
             item.getIcon()
         );

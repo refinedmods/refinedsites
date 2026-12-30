@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -156,7 +157,9 @@ class RecipesBlockMacroProcessor extends BlockMacroProcessor {
             log.warn("No icon mapped for {}", itemId);
             return Optional.empty();
         }
-        final Path sourcePath = page.component().getAssetsPath().resolve(icon.get()).normalize();
+        final Path assetsPath = Objects.requireNonNull(page.component().getAssetsPath(),
+            "Component with recipes must have an assets path");
+        final Path sourcePath = assetsPath.resolve(icon.get()).normalize();
         final Path destinationPath = page.sourceToDestinationAssets().get(sourcePath);
         if (destinationPath == null) {
             throw new RuntimeException("Icon " + sourcePath + " of " + itemId + " not found");
@@ -170,7 +173,9 @@ class RecipesBlockMacroProcessor extends BlockMacroProcessor {
         if (itemPage.isEmpty()) {
             return Optional.empty();
         }
-        final Path itemPagePath = page.component().getPagesPath().resolve(itemPage.get()).normalize();
+        final Path pagesPath = Objects.requireNonNull(page.component().getPagesPath(),
+            "Component with pages must have a pages path");
+        final Path itemPagePath = pagesPath.resolve(itemPage.get()).normalize();
         if (page.component().getPages().stream().noneMatch(path -> path.normalize().equals(itemPagePath))) {
             throw new RuntimeException("Page " + itemPagePath + " of " + itemId + " not found");
         }

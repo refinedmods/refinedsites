@@ -10,16 +10,18 @@ import java.util.List;
 import com.github.slugify.Slugify;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 
 @Getter
 public class ReleasesIndex {
     private final String url;
+    @Nullable
     private final Date indexedAt;
     private final List<Item> projects;
     private final Stats stats;
 
     public ReleasesIndex(final String url,
-                         final Date indexedAt,
+                         @Nullable final Date indexedAt,
                          final Slugify slugify,
                          final Collection<Releases> projectReleases) {
         this.url = url + "/releases.json";

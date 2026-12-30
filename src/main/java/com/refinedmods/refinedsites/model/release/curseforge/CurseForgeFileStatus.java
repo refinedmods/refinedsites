@@ -1,5 +1,7 @@
 package com.refinedmods.refinedsites.model.release.curseforge;
 
+import org.jspecify.annotations.Nullable;
+
 public enum CurseForgeFileStatus {
     // CurseForge core docs:
     // https://docs.curseforge.com/#tocS_FileStatus
@@ -30,6 +32,7 @@ public enum CurseForgeFileStatus {
         return this.id;
     }
 
+    @Nullable
     public static CurseForgeFileStatus fromId(final int id) {
         for (final CurseForgeFileStatus status : values()) {
             if (status.getId() == id) {

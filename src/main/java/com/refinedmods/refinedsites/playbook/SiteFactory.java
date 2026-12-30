@@ -60,6 +60,13 @@ public class SiteFactory {
         }
     }
 
+    private ExecutorService getExecutor() {
+        if (executor == null) {
+            throw new IllegalStateException("Executor is only available while building a site");
+        }
+        return executor;
+    }
+
     private Site doGetSite(final String playbookJsonFilename) {
         try {
             log.info("Loading playbook");
@@ -69,7 +76,7 @@ public class SiteFactory {
             log.info("Retrieving releases");
             final Map<String, Future<Releases>> releasesFutures = getReleases(json);
             final List<Future<List<Component>>> componentFutures = json.getComponents().stream()
-                .map(component -> executor.submit(() -> {
+                .map(component -> getExecutor().submit(() -> {
                     log.info("Loading component {}", component.getName());
                     final ComponentFactory factory = getComponentFactory(component);
                     final List<Component> result = factory.getComponents().toList();
@@ -111,11 +118,11 @@ public class SiteFactory {
                 final List<Future<? extends List<? extends AbstractSourceData>>> sourceDataFutures =
                     sourceDataProviders.stream()
                         .<Future<? extends List<? extends AbstractSourceData>>>map(
-                            provider -> executor.submit(provider::getSourceData)
+                            provider -> getExecutor().submit(provider::getSourceData)
                         )
                         .toList();
                 final Date indexedAt = new Date();
-                releasesByComponentName.put(componentName, executor.submit(() -> getReleases(
+                releasesByComponentName.put(componentName, getExecutor().submit(() -> getReleases(
                     componentName,
                     indexedAt,
                     sourceDataFutures.stream().<AbstractSourceData>flatMap(f -> Concurrency.join(f).stream()).toList()
@@ -196,7 +203,7 @@ public class SiteFactory {
                 component.getGithub(),
                 component.getName(),
                 getGitHub(),
-                executor
+                getExecutor()
             );
         }
         if (component.getPath() != null) {

@@ -15,8 +15,10 @@ public class CurseForgeSourceData extends AbstractSourceData {
     private final Date dateModified;
     private final long fileLength;
     private final String fileName;
+    @Nullable
     private final CurseForgeFileStatus status;
     private final List<String> gameVersions;
+    @Nullable
     private final CurseForgeReleaseType releaseType;
     private final transient long totalDownloads;
     private final CurseForgeUser user;
@@ -29,9 +31,8 @@ public class CurseForgeSourceData extends AbstractSourceData {
 
     CurseForgeSourceData(final String projectId, final String projectSlug, final CurseForgeRelease release) {
         super("curseforge", release.getDisplayName(),
-            "https://www.curseforge.com/api/v1/mods/" + projectId + "/files/" + release.getId(), getPlatform(release));
+            "https://www.curseforge.com/api/v1/mods/" + projectId + "/files/" + release.getId(), getPlatform(release), release.getDateCreated());
         this.id = release.getId();
-        this.createdAt = release.getDateCreated();
         this.dateModified = release.getDateModified();
         this.fileLength = release.getFileLength();
         this.fileName = release.getFileName();

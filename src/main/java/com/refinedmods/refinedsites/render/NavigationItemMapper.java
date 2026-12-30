@@ -5,6 +5,7 @@ import com.refinedmods.refinedsites.model.NavigationItem;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 import com.github.slugify.Slugify;
@@ -55,6 +56,8 @@ class NavigationItemMapper {
     private NavigationItemRender mapPageItem(final NavigationItem navigationItem,
                                              @Nullable final PageInfo currentPage,
                                              final boolean releasePage) {
+        final String name = Objects.requireNonNull(navigationItem.getName(),
+            "Navigation item must have a title or a ref");
         final PageInfo navigationItemPageInfo = pageInfo.get(navigationItem.getPath());
         final List<NavigationItemRender> children = navigationItem.getChildren() == null
             ? null
@@ -62,8 +65,8 @@ class NavigationItemMapper {
         final boolean active = (currentPage != null && currentPage == navigationItemPageInfo)
             || (children != null && children.stream().anyMatch(NavigationItemRender::isActive));
         return new NavigationItemRender(
-            navigationItem.getName(),
-            slugify.slugify(navigationItem.getName()),
+            name,
+            slugify.slugify(name),
             navigationItemPageInfo == null ? null : navigationItemPageInfo.relativePath(),
             children,
             UUID.randomUUID().toString(),
