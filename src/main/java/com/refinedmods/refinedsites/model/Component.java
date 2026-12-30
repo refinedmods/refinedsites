@@ -22,6 +22,7 @@ public class Component {
     private final Path changelogPath;
     private final Path recipesPath;
     private final Path itemsPath;
+    private final Path variablesPath;
     @Setter
     private boolean latest;
     @Setter

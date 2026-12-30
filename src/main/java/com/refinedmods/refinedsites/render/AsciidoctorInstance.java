@@ -12,6 +12,7 @@ record AsciidoctorInstance(Asciidoctor asciidoctor, PageContextHolder pageContex
             .treeprocessor(new ImageTreeprocessor(pageContextHolder))
             .inlineMacro(new XRefInlineMacroProcessor(pageContextHolder, asciidoctor))
             .blockMacro(new RecipesBlockMacroProcessor(pageContextHolder))
+            .inlineMacro(new VariableInlineMacroProcessor(pageContextHolder))
             .register();
         return new AsciidoctorInstance(asciidoctor, pageContextHolder);
     }

@@ -31,7 +31,7 @@ class RecipesBlockMacroProcessor extends BlockMacroProcessor {
                                   final String target,
                                   final Map<String, Object> attributes) {
         final PageContext page = context.get();
-        final List<RecipeBook.Recipe> recipes = page.recipeBook().getRecipesProducing(target);
+        final List<RecipeBook.Recipe> recipes = page.data().recipeBook().getRecipesProducing(target);
         if (recipes.isEmpty()) {
             log.warn("No recipes found for {} on page {}", target, page.pagePath());
             return createBlock(parent, "pass", "");
@@ -93,7 +93,7 @@ class RecipesBlockMacroProcessor extends BlockMacroProcessor {
     }
 
     private void renderCaption(final PageContext page, final RecipeBook.Recipe recipe, final StringBuilder html) {
-        final RecipeBook recipeBook = page.recipeBook();
+        final RecipeBook recipeBook = page.data().recipeBook();
         html.append("<figcaption class=\"recipe-caption\">");
         getIconPath(page, recipe.station()).ifPresent(icon -> html
             .append("<img width=\"16\" height=\"16\" alt=\"\" src=\"").append(escape(icon)).append("\">"));
@@ -127,8 +127,8 @@ class RecipesBlockMacroProcessor extends BlockMacroProcessor {
                             final String itemId,
                             final boolean hidden,
                             final StringBuilder html) {
-        final String name = escape(page.recipeBook().getName(itemId));
-        final Optional<String> url = page.recipeBook().getMapping(itemId).map(RecipeBook.ItemMapping::url);
+        final String name = escape(page.data().recipeBook().getName(itemId));
+        final Optional<String> url = page.data().recipeBook().getMapping(itemId).map(RecipeBook.ItemMapping::url);
         final Optional<String> link = url.isPresent() ? url : getPageLink(page, itemId);
         html.append(link.isPresent() ? "<a" : "<span");
         html.append(" class=\"recipe-item\" title=\"").append(name).append("\"");
@@ -151,7 +151,7 @@ class RecipesBlockMacroProcessor extends BlockMacroProcessor {
     }
 
     private Optional<String> getIconPath(final PageContext page, final String itemId) {
-        final Optional<String> icon = page.recipeBook().getMapping(itemId).map(RecipeBook.ItemMapping::icon);
+        final Optional<String> icon = page.data().recipeBook().getMapping(itemId).map(RecipeBook.ItemMapping::icon);
         if (icon.isEmpty()) {
             log.warn("No icon mapped for {}", itemId);
             return Optional.empty();
@@ -166,7 +166,7 @@ class RecipesBlockMacroProcessor extends BlockMacroProcessor {
     }
 
     private Optional<String> getPageLink(final PageContext page, final String itemId) {
-        final Optional<String> itemPage = page.recipeBook().getMapping(itemId).map(RecipeBook.ItemMapping::page);
+        final Optional<String> itemPage = page.data().recipeBook().getMapping(itemId).map(RecipeBook.ItemMapping::page);
         if (itemPage.isEmpty()) {
             return Optional.empty();
         }

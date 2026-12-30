@@ -11,6 +11,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - A `recipes::<item id>[]` block macro that shows the recipes producing an item, read from the `recipes.json`
   and `items.json` files of a component's docs.
+- A `var:<path>[]` inline macro that shows a value from the `variables.json` file of a component's docs.
+  Values can be nested in objects and are referred to with a dotted path. True and false are shown as Yes and No.
 
 ## [1.0.0] - 2026-12-29
 
