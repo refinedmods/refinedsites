@@ -7,6 +7,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-30
+
 ### Added
 
 - A page for every release of a component, at `releases/<release name>.html`, and a page listing all releases, at
@@ -170,7 +172,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Initial release.
 
-[unreleased]: https://github.com/refinedmods/refinedsites/compare/v1.1.0...HEAD
+[unreleased]: https://github.com/refinedmods/refinedsites/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/refinedmods/refinedsites/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/refinedmods/refinedsites/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/refinedmods/refinedsites/compare/v0.6.6...v1.0.0
 [0.6.6]: https://github.com/refinedmods/refinedsites/compare/v0.6.5...v0.6.6
