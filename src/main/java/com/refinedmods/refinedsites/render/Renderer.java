@@ -228,6 +228,7 @@ public class Renderer implements AutoCloseable {
             parsedReleases
         );
         final PageAttributeCache pageAttributeCache = new PageAttributeCache();
+        final ComponentData componentData = ComponentData.load(component);
         final Map<Path, PageInfo> pageInfo = new HashMap<>();
         final Map<String, List<PageInfo>> infosByPageType = new HashMap<>();
         for (final Path pagePath : component.getPages()) {
@@ -236,7 +237,8 @@ public class Renderer implements AutoCloseable {
                 component,
                 pageAttributeCache,
                 sourceToDestinationAssets,
-                componentOutputPath
+                componentOutputPath,
+                componentData
             );
             pageInfo.put(pagePath, singleInfo);
             infosByPageType.computeIfAbsent(singleInfo.type(), k -> new ArrayList<>()).add(singleInfo);
@@ -484,7 +486,8 @@ public class Renderer implements AutoCloseable {
                                    final Component component,
                                    final PageAttributeCache attributeCache,
                                    final Map<Path, Path> sourceToDestinationAssets,
-                                   final Path componentOutputPath) {
+                                   final Path componentOutputPath,
+                                   final ComponentData componentData) {
         log.info("Parsing Asciidoc for page {}", pagePath);
         final String relativePath = component.getRelativePagePath(component.getPagesPath(), pagePath);
         final Path pageOutputPath = componentOutputPath.resolve(relativePath);
@@ -498,7 +501,8 @@ public class Renderer implements AutoCloseable {
             componentOutputPath,
             sourceToDestinationAssets,
             attributeCache,
-            icons
+            icons,
+            componentData
         ));
         try {
             final PageAttributeCache.PageAttributes pageAttributes = attributeCache.getAttributes(

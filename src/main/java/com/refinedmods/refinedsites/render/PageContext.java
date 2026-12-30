@@ -10,7 +10,8 @@ record PageContext(Component component,
                    Path componentOutputPath,
                    Map<Path, Path> sourceToDestinationAssets,
                    PageAttributeCache attributeCache,
-                   IconReferences icons) {
+                   IconReferences icons,
+                   ComponentData data) {
     Path getPageOutputPath(final Path sourcePagePath) {
         return componentOutputPath.resolve(component.getRelativePagePath(component.getPagesPath(), sourcePagePath));
     }
