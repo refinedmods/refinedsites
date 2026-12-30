@@ -7,6 +7,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- The release JSON files now contain the download count of every Modrinth version (`downloads`) and CurseForge
+  file (`totalDownloads`) of a release, not only the totals per platform.
+
 ## [1.2.0] - 2026-12-30
 
 ### Added

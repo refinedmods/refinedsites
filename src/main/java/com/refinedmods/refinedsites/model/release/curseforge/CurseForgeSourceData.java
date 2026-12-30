@@ -20,7 +20,7 @@ public class CurseForgeSourceData extends AbstractSourceData {
     private final List<String> gameVersions;
     @Nullable
     private final CurseForgeReleaseType releaseType;
-    private final transient long totalDownloads;
+    private final long totalDownloads;
     private final CurseForgeUser user;
     private final long additionalFilesCount;
     private final boolean hasServerPack;

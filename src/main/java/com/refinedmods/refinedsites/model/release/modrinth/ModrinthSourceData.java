@@ -15,7 +15,7 @@ public class ModrinthSourceData extends AbstractSourceData {
     private final String authorId;
     private final String versionNumber;
     private final String changelog;
-    private final transient long downloads;
+    private final long downloads;
     private final String versionType;
     private final String status;
     private final List<ModrinthFile> files;
