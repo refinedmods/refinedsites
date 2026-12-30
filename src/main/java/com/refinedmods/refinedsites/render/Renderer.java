@@ -11,8 +11,6 @@ import com.refinedmods.refinedsites.model.release.github.GitHubSourceData;
 import com.refinedmods.refinedsites.model.release.modrinth.ModrinthSourceData;
 import com.refinedmods.refinedsites.render.release.ParsedRelease;
 import com.refinedmods.refinedsites.render.release.ParsedReleasePlatform;
-import com.refinedmods.refinedsites.render.release.ProjectRelease;
-import com.refinedmods.refinedsites.render.release.ProjectReleasesIndex;
 import com.refinedmods.refinedsites.render.release.ReleasesIndex;
 
 import java.io.FileWriter;
@@ -32,7 +30,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -82,6 +79,7 @@ public class Renderer implements AutoCloseable {
     private final Path sourcePath;
     private final Path outputPath;
     private final LinkBuilderImpl linkBuilder;
+    private final ReleaseRenderer releaseRenderer;
     private final Date renderDate = new Date();
     private final String url;
     // creating an Asciidoctor instance is expensive (it boots a JRuby runtime), so every thread reuses its own
@@ -103,6 +101,7 @@ public class Renderer implements AutoCloseable {
         templateEngine.setTemplateResolver(resolver);
         templateEngine.setLinkBuilder(linkBuilder);
         this.url = url;
+        this.releaseRenderer = new ReleaseRenderer(templateEngine, sourcePath, GSON, SLUGIFY);
     }
 
     @Override
@@ -219,8 +218,9 @@ public class Renderer implements AutoCloseable {
             sourceToDestinationAssets = Collections.emptyMap();
         }
         final Releases releases = site.getReleases(component);
-        if (component.isLatest() && releases != null) {
-            renderComponentReleases(releases, site, componentOutputPath);
+        final boolean hasReleasePages = component.isLatest() && releases != null;
+        if (hasReleasePages) {
+            releaseRenderer.renderJson(releases, site, componentOutputPath);
         }
         final List<ParsedRelease> parsedReleases = releases == null ? Collections.emptyList() : parseReleases(releases);
         final ParsedRelease releaseMatchingComponentVersion = findReleaseMatchingComponentVersion(
@@ -244,6 +244,11 @@ public class Renderer implements AutoCloseable {
             infosByPageType.computeIfAbsent(singleInfo.type(), k -> new ArrayList<>()).add(singleInfo);
         }
         prepareNavigationItems(component.getNavigationItems(), pageInfo);
+        final NavigationItemMapper navigationItemMapper = new NavigationItemMapper(
+            pageInfo,
+            getReleasesUrl(component, releases),
+            SLUGIFY
+        );
 
         final List<ArticleRender> theArticles = getArticles(infosByPageType);
         writeRssFeed(component, sitemapBaseUrl, theArticles, componentOutputPath);
@@ -256,12 +261,24 @@ public class Renderer implements AutoCloseable {
                 assetsOutputPath,
                 site,
                 pageInfo,
+                navigationItemMapper,
                 parsedReleases,
                 releaseMatchingComponentVersion,
                 sitemapBaseUrl,
                 componentSitemap,
                 theArticles
             );
+        }
+        if (hasReleasePages) {
+            releaseRenderer.renderPages(new ReleasePagesContext(
+                component,
+                site.getComponents(component),
+                navigationItemMapper.mapForReleasePage(component.getNavigationItems()),
+                componentOutputPath,
+                sitemapBaseUrl,
+                componentSitemap,
+                theArticles
+            ), parsedReleases);
         }
         if (componentSitemap != null) {
             componentSitemap.write();
@@ -359,36 +376,6 @@ public class Renderer implements AutoCloseable {
             .orElse(null);
     }
 
-    private void renderComponentReleases(final Releases releases,
-                                         final Site site,
-                                         final Path componentOutputPath) {
-        try {
-            final Path releasesIndexPath = componentOutputPath.resolve("releases.json");
-            Files.writeString(releasesIndexPath, GSON.toJson(new ProjectReleasesIndex(
-                site.getUrl(),
-                releases.getIndexedAt(),
-                SLUGIFY,
-                releases
-            )));
-            final Path releasesPath = componentOutputPath.resolve("releases/");
-            Files.createDirectories(releasesPath);
-            for (final Release release : releases.getReleases()) {
-                final Path releasePath = releasesPath.resolve(release.getName() + ".json");
-                Files.writeString(releasePath, GSON.toJson(new ProjectRelease(
-                    site.getUrl() + "/" + SLUGIFY.slugify(releases.getComponentName())
-                        + "/releases/" + release.getName() + ".json",
-                    release.getName(),
-                    releases.getIndexedAt(),
-                    release.getType(),
-                    release.getSourceData(),
-                    release.getStats()
-                )));
-            }
-        } catch (final IOException e) {
-            throw new RuntimeException(e);
-        }
-    }
-
     private List<ParsedRelease> parseReleases(final Releases releases) {
         final Parser markdownParser = Parser.builder().build();
         final HtmlRenderer renderer = HtmlRenderer.builder().build();
@@ -443,6 +430,14 @@ public class Renderer implements AutoCloseable {
                     .findFirst()
                     .orElse(null)));
         }
+    }
+
+    @Nullable
+    private static String getReleasesUrl(final Component component, @Nullable final Releases releases) {
+        if (releases == null) {
+            return null;
+        }
+        return component.isLatest() ? "releases/index.html" : "../releases/index.html";
     }
 
     private void prepareNavigationItems(final List<NavigationItem> navigationItems,
@@ -551,6 +546,7 @@ public class Renderer implements AutoCloseable {
                             final Path assetsOutputPath,
                             final Site site,
                             final Map<Path, PageInfo> pageInfo,
+                            final NavigationItemMapper navigationItemMapper,
                             final List<ParsedRelease> releases,
                             final ParsedRelease releaseMatchingComponentVersion,
                             final String baseUrl,
@@ -571,9 +567,7 @@ public class Renderer implements AutoCloseable {
         context.setVariable("content", info.parsedContent() + iconsHtml);
         context.setVariable("currentComponent", component);
         context.setVariable("otherComponents", site.getComponents(component));
-        context.setVariable("navigationItems", component.getNavigationItems().stream().map(
-            item -> mapNavigationItem(item, info, pageInfo)
-        ).toList());
+        context.setVariable("navigationItems", navigationItemMapper.mapForPage(component.getNavigationItems(), info));
         context.setVariable("breadcrumbs", getBreadcrumbsTopLevel(component, info, pageInfo));
         context.setVariable("currentRelease", releaseMatchingComponentVersion);
         final List<ParsedRelease> otherReleases = releases.stream().filter(r -> r != releaseMatchingComponentVersion)
@@ -669,29 +663,5 @@ public class Renderer implements AutoCloseable {
             }
         }
         return false;
-    }
-
-    private NavigationItemRender mapNavigationItem(final NavigationItem navigationItem,
-                                                   final PageInfo currentPageInfo,
-                                                   final Map<Path, PageInfo> pageInfo) {
-        final PageInfo navigationItemPageInfo = pageInfo.get(navigationItem.getPath());
-        final List<NavigationItemRender> children = navigationItem.getChildren() == null
-            ? null
-            : navigationItem.getChildren().stream()
-            .map(nestedItem -> mapNavigationItem(nestedItem, currentPageInfo, pageInfo))
-            .toList();
-        final boolean active = currentPageInfo == navigationItemPageInfo
-            || (children != null && children.stream().anyMatch(NavigationItemRender::isActive));
-        return new NavigationItemRender(
-            navigationItem.getName(),
-            SLUGIFY.slugify(navigationItem.getName()),
-            navigationItemPageInfo == null ? null : navigationItemPageInfo.relativePath(),
-            children,
-            UUID.randomUUID().toString(),
-            navigationItem.getIcon() != null
-                ? navigationItem.getIcon()
-                : (navigationItemPageInfo == null ? null : navigationItemPageInfo.icon()),
-            active
-        );
     }
 }

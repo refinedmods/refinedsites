@@ -21,4 +21,5 @@ public class NavigationItem {
     @Setter
     private String url;
     private String icon;
+    private boolean releases;
 }
