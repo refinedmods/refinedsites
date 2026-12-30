@@ -7,6 +7,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A page for every release of a component, at `releases/<release name>.html`, and a page listing all releases, at
+  `releases/index.html`. They are rendered from the `release.html` and `releases.html` templates in the root of the
+  site, when those exist, and are added to the sitemap. Components without docs get these pages as well.
+- A navigation item with `"releases": true` in `nav.json` links to the releases page of the component, also from
+  versions of its docs that aren't the latest. It is hidden when the component has no releases.
+
 ## [1.1.0] - 2026-12-30
 
 ### Added
