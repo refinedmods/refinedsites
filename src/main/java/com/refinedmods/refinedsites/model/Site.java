@@ -8,6 +8,7 @@ import java.util.Map;
 
 import com.vdurmont.semver4j.Semver;
 import lombok.Getter;
+import org.jspecify.annotations.Nullable;
 
 public class Site {
     @Getter
@@ -37,6 +38,7 @@ public class Site {
         return componentsByName.get(component.getName());
     }
 
+    @Nullable
     public Releases getReleases(final Component component) {
         return releasesByComponentName.get(component.getName());
     }

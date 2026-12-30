@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 import lombok.Builder;
+import org.jspecify.annotations.Nullable;
 
 @Builder
 record PageInfo(String type,
@@ -13,7 +14,7 @@ record PageInfo(String type,
                 String description,
                 String parsedContent,
                 String relativePath,
-                String icon,
+                @Nullable String icon,
                 Optional<LocalDate> date,
                 IconReferences iconReferences,
                 List<TableOfContents> tableOfContents,

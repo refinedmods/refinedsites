@@ -15,7 +15,7 @@ public class ModrinthSourceData extends AbstractSourceData {
     private final String authorId;
     private final String versionNumber;
     private final String changelog;
-    private final transient long downloads;
+    private final long downloads;
     private final String versionType;
     private final String status;
     private final List<ModrinthFile> files;
@@ -25,9 +25,8 @@ public class ModrinthSourceData extends AbstractSourceData {
 
     ModrinthSourceData(final String projectSlug, final ModrinthRelease release) {
         super("modrinth", release.getName(),
-            "https://api.modrinth.com/v2/project/" + projectSlug + "/version/" + release.getId(), getPlatform(release));
+            "https://api.modrinth.com/v2/project/" + projectSlug + "/version/" + release.getId(), getPlatform(release), release.getDatePublished());
         this.id = release.getId();
-        this.createdAt = release.getDatePublished();
         this.projectId = release.getProjectId();
         this.authorId = release.getAuthorId();
         this.versionNumber = release.getVersionNumber();

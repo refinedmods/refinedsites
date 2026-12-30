@@ -14,7 +14,7 @@ public abstract class AbstractSourceData {
     protected final String url;
     @Nullable
     protected final Platform platform;
-    protected Date createdAt;
+    protected final Date createdAt;
 
     public abstract long getDownloads();
 }

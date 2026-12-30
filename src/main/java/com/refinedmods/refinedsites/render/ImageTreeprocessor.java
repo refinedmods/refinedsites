@@ -2,6 +2,7 @@ package com.refinedmods.refinedsites.render;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -24,7 +25,8 @@ public class ImageTreeprocessor extends Treeprocessor {
     public Document process(final Document document) {
         final RubyHash attributes = (RubyHash) document.getOptions().get("attributes");
         final String path = (String) attributes.get("docfile");
-        final Path rootPath = context.get().component().getRootPath();
+        final Path rootPath = Objects.requireNonNull(context.get().component().getRootPath(),
+            "Component with pages must have a root path");
         final Path currentPageSourcePath =
             rootPath.resolve(rootPath.toAbsolutePath().relativize(Path.of(path)));
         processBlock(document, currentPageSourcePath);

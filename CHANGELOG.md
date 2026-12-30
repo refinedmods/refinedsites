@@ -7,6 +7,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-30
+
+### Added
+
+- The release JSON files now contain the download count of every Modrinth version (`downloads`) and CurseForge
+  file (`totalDownloads`) of a release, not only the totals per platform.
+
 ## [1.2.0] - 2026-12-30
 
 ### Added
@@ -172,7 +179,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Initial release.
 
-[unreleased]: https://github.com/refinedmods/refinedsites/compare/v1.2.0...HEAD
+[unreleased]: https://github.com/refinedmods/refinedsites/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/refinedmods/refinedsites/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/refinedmods/refinedsites/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/refinedmods/refinedsites/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/refinedmods/refinedsites/compare/v0.6.6...v1.0.0

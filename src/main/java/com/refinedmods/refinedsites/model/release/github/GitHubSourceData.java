@@ -32,7 +32,7 @@ public class GitHubSourceData extends AbstractSourceData {
 
     @SuppressWarnings("deprecation")
     public GitHubSourceData(final GHRelease release) {
-        super("github", release.getName(), release.getUrl().toString(), null);
+        super("github", release.getName(), release.getUrl().toString(), null, getCreatedAt(release));
         try {
             this.id = release.getId();
             this.nodeId = release.getNodeId();
@@ -44,7 +44,6 @@ public class GitHubSourceData extends AbstractSourceData {
             this.body = release.getBody();
             this.draft = release.isDraft();
             this.prerelease = release.isPrerelease();
-            this.createdAt = release.getCreatedAt();
             this.updatedAt = release.getUpdatedAt();
             this.publishedAt = release.getPublished_at();
             this.tarballUrl = release.getTarballUrl();
@@ -53,6 +52,14 @@ public class GitHubSourceData extends AbstractSourceData {
             // assets() is deprecated, but unlike getAssets() and listAssets() it does not do a request per release
             this.assets = release.assets().stream().map(GitHubAsset::new).toList();
         } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static Date getCreatedAt(final GHRelease release) {
+        try {
+            return release.getCreatedAt();
+        } catch (final IOException e) {
             throw new RuntimeException(e);
         }
     }
